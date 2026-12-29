@@ -44,12 +44,14 @@ const paddle = {
 
 const ball = {
   x: canvas.width / 2,
-  y: canvas.height - 60,
-  radius: 10,
-  vx: 260,
-  vy: -340,
-  baseSpeed: 420,
-  maxSpeed: 760,
+  y: 120,
+  radius: 12,
+  vx: 240,
+  vy: 0,
+  gravity: 980,
+  restitution: 0.92,
+  minBounceVy: -420,
+  maxSpeed: 820,
   trail: [],
 };
 
@@ -106,10 +108,9 @@ function createParticles(x, y, color, count = 14) {
 
 function resetBall() {
   ball.x = paddle.x + paddle.width / 2;
-  ball.y = paddle.y - ball.radius - 4;
-  const angle = -Math.PI / 2 + (Math.random() * 0.7 - 0.35);
-  ball.vx = Math.cos(angle) * ball.baseSpeed;
-  ball.vy = Math.sin(angle) * ball.baseSpeed;
+  ball.y = 120;
+  ball.vx = (Math.random() > 0.5 ? 1 : -1) * (200 + Math.random() * 100);
+  ball.vy = -120;
   ball.trail = [];
 }
 
@@ -182,6 +183,9 @@ function update(dt) {
   ball.trail.push({ x: ball.x, y: ball.y });
   if (ball.trail.length > 10) ball.trail.shift();
 
+  // Apply gravity to vertical velocity
+  ball.vy += ball.gravity * dt;
+
   // Move ball
   ball.x += ball.vx * dt;
   ball.y += ball.vy * dt;
@@ -189,17 +193,17 @@ function update(dt) {
   // Wall collisions
   if (ball.x - ball.radius <= 0) {
     ball.x = ball.radius;
-    ball.vx = Math.abs(ball.vx);
+    ball.vx = Math.abs(ball.vx) * ball.restitution;
     createParticles(ball.x, ball.y, "#22d3ee", 8);
   } else if (ball.x + ball.radius >= canvas.width) {
     ball.x = canvas.width - ball.radius;
-    ball.vx = -Math.abs(ball.vx);
+    ball.vx = -Math.abs(ball.vx) * ball.restitution;
     createParticles(ball.x, ball.y, "#22d3ee", 8);
   }
 
   if (ball.y - ball.radius <= 0) {
     ball.y = ball.radius;
-    ball.vy = Math.abs(ball.vy);
+    ball.vy = Math.abs(ball.vy) * ball.restitution;
     createParticles(ball.x, ball.y, "#22d3ee", 8);
   }
 
@@ -213,15 +217,9 @@ function update(dt) {
   ) {
     const hitPos = (ball.x - (paddle.x + paddle.width / 2)) / (paddle.width / 2);
     const clampedHit = Math.max(-1, Math.min(1, hitPos));
-    const bounceAngle = clampedHit * (Math.PI / 3); // max 60 deg
 
-    const currentSpeed = Math.min(
-      ball.maxSpeed,
-      Math.hypot(ball.vx, ball.vy) * 1.03
-    );
-
-    ball.vx = Math.sin(bounceAngle) * currentSpeed;
-    ball.vy = -Math.cos(bounceAngle) * currentSpeed;
+    ball.vx = clampedHit * 360 + (Math.random() - 0.5) * 30;
+    ball.vy = Math.min(ball.minBounceVy, -Math.abs(ball.vy) * ball.restitution);
     ball.y = paddle.y - ball.radius - 1;
 
     state.score += 10 * state.combo;
