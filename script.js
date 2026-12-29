@@ -75,6 +75,7 @@ const LEVELS = {
     targetPlatforms: [
       { x: 600, y: 120, width: 130, height: 16, color: "#34d399", reached: false },
     ],
+    hazards: [],
   },
   2: {
     platforms: [
@@ -93,18 +94,24 @@ const LEVELS = {
       { x: 95, y: 105, width: 95, height: 16, color: "#34d399", reached: false },
       { x: 620, y: 100, width: 95, height: 16, color: "#34d399", reached: false },
     ],
+    hazards: [
+      { type: "spike", x: 390, y: 145, radius: 18, vx: 120, minX: 240, maxX: 550, angle: 0, spinSpeed: 5, color: "#ef4444" },
+      { type: "barrier", x: 180, y: 295, width: 70, height: 14, vx: 0, vy: 85, minY: 220, maxY: 360, color: "#f43f5e" },
+    ],
   },
 };
 
 let platforms = [];
 let obstacles = [];
 let targetPlatforms = [];
+let hazards = [];
 
 function loadLevel(levelNum) {
   const cfg = LEVELS[levelNum] || LEVELS[2];
   platforms = cfg.platforms.map((p) => ({ ...p }));
   obstacles = cfg.obstacles.map((o) => ({ ...o }));
   targetPlatforms = cfg.targetPlatforms.map((t) => ({ ...t, reached: false }));
+  hazards = (cfg.hazards || []).map((h) => ({ ...h }));
 }
 
 loadLevel(1);
@@ -267,6 +274,33 @@ function update(dt) {
         p.y = p.maxY;
         p.vy = -Math.abs(p.vy);
       }
+    }
+  }
+
+  // Move hazards (rotating spikes & moving barriers)
+  for (const h of hazards) {
+    if (h.vx) {
+      h.x += h.vx * dt;
+      if (h.x <= h.minX) {
+        h.x = h.minX;
+        h.vx = Math.abs(h.vx);
+      } else if (h.x >= h.maxX) {
+        h.x = h.maxX;
+        h.vx = -Math.abs(h.vx);
+      }
+    }
+    if (h.vy) {
+      h.y += h.vy * dt;
+      if (h.y <= h.minY) {
+        h.y = h.minY;
+        h.vy = Math.abs(h.vy);
+      } else if (h.y >= h.maxY) {
+        h.y = h.maxY;
+        h.vy = -Math.abs(h.vy);
+      }
+    }
+    if (h.type === "spike") {
+      h.angle += h.spinSpeed * dt;
     }
   }
 
@@ -450,6 +484,36 @@ function update(dt) {
     }
   }
 
+  // Hazard collisions (reduce 1 life on hit)
+  for (const h of hazards) {
+    let hit = false;
+    if (h.type === "spike") {
+      const dist = Math.hypot(ball.x - h.x, ball.y - h.y);
+      hit = dist <= ball.radius + h.radius;
+    } else if (h.type === "barrier") {
+      const closestX = Math.max(h.x, Math.min(ball.x, h.x + h.width));
+      const closestY = Math.max(h.y, Math.min(ball.y, h.y + h.height));
+      const dx = ball.x - closestX;
+      const dy = ball.y - closestY;
+      hit = dx * dx + dy * dy <= ball.radius * ball.radius;
+    }
+
+    if (hit) {
+      state.lives -= 1;
+      state.combo = 1;
+      state.shakeTime = 0.25;
+      createParticles(ball.x, ball.y, h.color, 20);
+      updateHUD();
+
+      if (state.lives <= 0) {
+        triggerGameOver();
+        return;
+      }
+      resetBall();
+      break;
+    }
+  }
+
   // Bottom miss
   if (ball.y - ball.radius > canvas.height) {
     state.lives -= 1;
@@ -553,6 +617,34 @@ function draw() {
     ctx.roundRect(obs.x, obs.y, obs.width, obs.height, 5);
     ctx.fill();
     ctx.stroke();
+    ctx.restore();
+  }
+
+  // Draw hazards (rotating spikes & moving barriers)
+  for (const h of hazards) {
+    ctx.save();
+    ctx.shadowColor = h.color;
+    ctx.shadowBlur = 14;
+    if (h.type === "spike") {
+      ctx.translate(h.x, h.y);
+      ctx.rotate(h.angle);
+      ctx.fillStyle = h.color;
+      ctx.beginPath();
+      const spikes = 8;
+      for (let i = 0; i < spikes * 2; i++) {
+        const r = i % 2 === 0 ? h.radius : h.radius * 0.48;
+        const a = (i * Math.PI) / spikes;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+    } else if (h.type === "barrier") {
+      ctx.fillStyle = h.color;
+      ctx.beginPath();
+      ctx.roundRect(h.x, h.y, h.width, h.height, 6);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
