@@ -146,6 +146,7 @@ const ball = {
 
 let targets = [];
 let particles = [];
+let rings = [];
 
 const LEVELS = {
   1: {
@@ -240,6 +241,7 @@ function spawnTargets(count = 6) {
 
 function createParticles(x, y, color, count = 14) {
   for (let i = 0; i < count; i++) {
+    if (particles.length >= 120) particles.shift();
     const angle = Math.random() * Math.PI * 2;
     const speed = 70 + Math.random() * 220;
     particles.push({
@@ -252,6 +254,9 @@ function createParticles(x, y, color, count = 14) {
       life: 1,
       decay: 1.6 + Math.random() * 1.2,
     });
+  }
+  if (rings.length < 15) {
+    rings.push({ x, y, radius: 6, maxRadius: 34, color, life: 1 });
   }
 }
 
@@ -278,6 +283,7 @@ function startGame() {
   loadLevel(state.level);
   targets = [];
   particles = [];
+  rings = [];
   spawnTargets(7);
   resetBall();
   updateHUD();
@@ -656,7 +662,7 @@ function update(dt) {
     resetBall();
   }
 
-  // Update particles
+  // Update particles & collision rings
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.x += p.vx * dt;
@@ -664,6 +670,15 @@ function update(dt) {
     p.life -= p.decay * dt;
     if (p.life <= 0) {
       particles.splice(i, 1);
+    }
+  }
+
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const r = rings[i];
+    r.radius += (r.maxRadius - r.radius) * 8 * dt;
+    r.life -= 2.6 * dt;
+    if (r.life <= 0) {
+      rings.splice(i, 1);
     }
   }
 
@@ -828,6 +843,18 @@ function draw() {
   ctx.roundRect(paddle.x, paddle.y, paddle.width, paddle.height, 8);
   ctx.fill();
   ctx.restore();
+
+  // Draw collision shockwave rings
+  for (const r of rings) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, r.life * 0.7);
+    ctx.strokeStyle = r.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
 
   // Draw particles
   for (const p of particles) {
