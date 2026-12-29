@@ -58,6 +58,14 @@ const ball = {
 let targets = [];
 let particles = [];
 
+const platforms = [
+  { x: 90, y: 190, width: 150, height: 14, color: "#22d3ee" },
+  { x: 325, y: 270, width: 160, height: 14, color: "#a78bfa" },
+  { x: 560, y: 180, width: 150, height: 14, color: "#f472b6" },
+  { x: 160, y: 370, width: 140, height: 14, color: "#34d399" },
+  { x: 500, y: 360, width: 140, height: 14, color: "#fbbf24" },
+];
+
 highScoreEl.textContent = state.highScore;
 
 function formatTime(seconds) {
@@ -186,6 +194,8 @@ function update(dt) {
   // Apply gravity to vertical velocity
   ball.vy += ball.gravity * dt;
 
+  const prevY = ball.y;
+
   // Move ball
   ball.x += ball.vx * dt;
   ball.y += ball.vy * dt;
@@ -226,6 +236,23 @@ function update(dt) {
     state.combo = Math.min(10, state.combo + 1);
     updateHUD();
     createParticles(ball.x, paddle.y, "#38bdf8", 12);
+  }
+
+  // Platform top-surface collisions
+  if (ball.vy > 0) {
+    for (const p of platforms) {
+      const withinX =
+        ball.x + ball.radius >= p.x && ball.x - ball.radius <= p.x + p.width;
+      const crossedTop =
+        prevY + ball.radius <= p.y + 4 && ball.y + ball.radius >= p.y;
+
+      if (withinX && crossedTop) {
+        ball.y = p.y - ball.radius;
+        ball.vy = Math.min(ball.minBounceVy * 0.9, -Math.abs(ball.vy) * ball.restitution);
+        createParticles(ball.x, p.y, p.color, 10);
+        break;
+      }
+    }
   }
 
   // Target collisions
@@ -314,6 +341,18 @@ function draw() {
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   drawGrid();
+
+  // Draw platforms
+  for (const p of platforms) {
+    ctx.save();
+    ctx.fillStyle = p.color;
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.roundRect(p.x, p.y, p.width, p.height, 7);
+    ctx.fill();
+    ctx.restore();
+  }
 
   // Draw targets
   for (const t of targets) {
