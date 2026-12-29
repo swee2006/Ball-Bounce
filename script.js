@@ -293,6 +293,11 @@ function update(dt) {
         ball.y = p.y - ball.radius;
         ball.vy = Math.min(ball.minBounceVy * 0.9, -Math.abs(ball.vy) * ball.restitution);
         if (p.vx) ball.vx += p.vx * 0.35;
+
+        state.score += 20 * state.combo;
+        state.combo = Math.min(10, state.combo + 1);
+        updateHUD();
+
         createParticles(ball.x, p.y, p.color, 10);
         break;
       }
