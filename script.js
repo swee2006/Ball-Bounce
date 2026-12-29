@@ -66,6 +66,13 @@ const platforms = [
   { x: 500, y: 360, width: 140, height: 14, color: "#fbbf24", vx: 85, vy: -55, minX: 380, maxX: 620, minY: 280, maxY: 420 },
 ];
 
+const obstacles = [
+  { x: 250, y: 110, width: 46, height: 46, color: "#ef4444" },
+  { x: 495, y: 105, width: 46, height: 46, color: "#ef4444" },
+  { x: 40, y: 270, width: 18, height: 95, color: "#f97316" },
+  { x: 742, y: 260, width: 18, height: 95, color: "#f97316" },
+];
+
 highScoreEl.textContent = state.highScore;
 
 function formatTime(seconds) {
@@ -292,6 +299,36 @@ function update(dt) {
     }
   }
 
+  // Static obstacle collisions (circle vs AABB)
+  for (const obs of obstacles) {
+    const closestX = Math.max(obs.x, Math.min(ball.x, obs.x + obs.width));
+    const closestY = Math.max(obs.y, Math.min(ball.y, obs.y + obs.height));
+    const dx = ball.x - closestX;
+    const dy = ball.y - closestY;
+    const distSq = dx * dx + dy * dy;
+
+    if (distSq < ball.radius * ball.radius) {
+      const dist = Math.sqrt(distSq) || 0.001;
+      const overlap = ball.radius - dist;
+      const nx = dx / dist;
+      const ny = dy / dist;
+
+      // Push ball out of obstacle
+      ball.x += nx * overlap;
+      ball.y += ny * overlap;
+
+      // Reflect velocity along collision normal
+      const dot = ball.vx * nx + ball.vy * ny;
+      if (dot < 0) {
+        ball.vx = (ball.vx - 2 * dot * nx) * ball.restitution;
+        ball.vy = (ball.vy - 2 * dot * ny) * ball.restitution;
+      }
+
+      state.shakeTime = 0.06;
+      createParticles(closestX, closestY, obs.color, 10);
+    }
+  }
+
   // Target collisions
   for (let i = targets.length - 1; i >= 0; i--) {
     const t = targets[i];
@@ -388,6 +425,21 @@ function draw() {
     ctx.beginPath();
     ctx.roundRect(p.x, p.y, p.width, p.height, 7);
     ctx.fill();
+    ctx.restore();
+  }
+
+  // Draw static obstacles (blocks & barriers)
+  for (const obs of obstacles) {
+    ctx.save();
+    ctx.fillStyle = "rgba(30, 41, 59, 0.95)";
+    ctx.strokeStyle = obs.color;
+    ctx.lineWidth = 2.5;
+    ctx.shadowColor = obs.color;
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.roundRect(obs.x, obs.y, obs.width, obs.height, 5);
+    ctx.fill();
+    ctx.stroke();
     ctx.restore();
   }
 
