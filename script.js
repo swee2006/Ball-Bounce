@@ -59,11 +59,11 @@ let targets = [];
 let particles = [];
 
 const platforms = [
-  { x: 90, y: 190, width: 150, height: 14, color: "#22d3ee" },
-  { x: 325, y: 270, width: 160, height: 14, color: "#a78bfa" },
-  { x: 560, y: 180, width: 150, height: 14, color: "#f472b6" },
-  { x: 160, y: 370, width: 140, height: 14, color: "#34d399" },
-  { x: 500, y: 360, width: 140, height: 14, color: "#fbbf24" },
+  { x: 90, y: 190, width: 150, height: 14, color: "#22d3ee", vx: 110, vy: 0, minX: 30, maxX: 310 },
+  { x: 325, y: 270, width: 160, height: 14, color: "#a78bfa", vx: 0, vy: 75, minY: 160, maxY: 340 },
+  { x: 560, y: 180, width: 150, height: 14, color: "#f472b6", vx: -150, vy: 0, minX: 430, maxX: 620 },
+  { x: 160, y: 370, width: 140, height: 14, color: "#34d399", vx: 0, vy: 0 },
+  { x: 500, y: 360, width: 140, height: 14, color: "#fbbf24", vx: 85, vy: -55, minX: 380, maxX: 620, minY: 280, maxY: 420 },
 ];
 
 highScoreEl.textContent = state.highScore;
@@ -182,6 +182,30 @@ function update(dt) {
   state.elapsedTime += dt;
   timerEl.textContent = formatTime(state.elapsedTime);
 
+  // Move platforms horizontally and vertically within their bounds
+  for (const p of platforms) {
+    if (p.vx) {
+      p.x += p.vx * dt;
+      if (p.x <= p.minX) {
+        p.x = p.minX;
+        p.vx = Math.abs(p.vx);
+      } else if (p.x >= p.maxX) {
+        p.x = p.maxX;
+        p.vx = -Math.abs(p.vx);
+      }
+    }
+    if (p.vy) {
+      p.y += p.vy * dt;
+      if (p.y <= p.minY) {
+        p.y = p.minY;
+        p.vy = Math.abs(p.vy);
+      } else if (p.y >= p.maxY) {
+        p.y = p.maxY;
+        p.vy = -Math.abs(p.vy);
+      }
+    }
+  }
+
   // Paddle keyboard movement
   if (keys.left) paddle.x -= paddle.speed * dt;
   if (keys.right) paddle.x += paddle.speed * dt;
@@ -261,6 +285,7 @@ function update(dt) {
       if (withinX && crossedTop) {
         ball.y = p.y - ball.radius;
         ball.vy = Math.min(ball.minBounceVy * 0.9, -Math.abs(ball.vy) * ball.restitution);
+        if (p.vx) ball.vx += p.vx * 0.35;
         createParticles(ball.x, p.y, p.color, 10);
         break;
       }
