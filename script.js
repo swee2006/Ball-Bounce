@@ -192,17 +192,19 @@ function update(dt) {
   const maxBallVx = 420;
   if (keys.left) {
     ball.vx = Math.max(-maxBallVx, ball.vx - ballSteerAccel * dt);
-  }
-  if (keys.right) {
+  } else if (keys.right) {
     ball.vx = Math.min(maxBallVx, ball.vx + ballSteerAccel * dt);
+  } else {
+    // Subtle air drag for natural horizontal control
+    ball.vx *= Math.pow(0.96, dt * 60);
   }
 
   // Ball trail
   ball.trail.push({ x: ball.x, y: ball.y });
   if (ball.trail.length > 10) ball.trail.shift();
 
-  // Apply gravity to vertical velocity
-  ball.vy += ball.gravity * dt;
+  // Apply gravity to vertical velocity (capped to prevent tunneling)
+  ball.vy = Math.min(780, ball.vy + ball.gravity * dt);
 
   const prevY = ball.y;
 
@@ -248,13 +250,13 @@ function update(dt) {
     createParticles(ball.x, paddle.y, "#38bdf8", 12);
   }
 
-  // Platform top-surface collisions
+  // Platform top-surface collisions (swept check to prevent tunneling)
   if (ball.vy > 0) {
     for (const p of platforms) {
       const withinX =
         ball.x + ball.radius >= p.x && ball.x - ball.radius <= p.x + p.width;
       const crossedTop =
-        prevY + ball.radius <= p.y + 4 && ball.y + ball.radius >= p.y;
+        prevY + ball.radius <= p.y + p.height && ball.y + ball.radius >= p.y;
 
       if (withinX && crossedTop) {
         ball.y = p.y - ball.radius;
