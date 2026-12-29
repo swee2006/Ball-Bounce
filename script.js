@@ -25,6 +25,7 @@ const state = {
   level: 1,
   score: 0,
   elapsedTime: 0,
+  remainingTime: 60,
   combo: 1,
   lives: 3,
   highScore: Number(localStorage.getItem(STORAGE_KEY) || 0),
@@ -63,6 +64,7 @@ let particles = [];
 
 const LEVELS = {
   1: {
+    timeLimit: 60,
     platforms: [
       { x: 140, y: 360, width: 190, height: 14, color: "#22d3ee", vx: 0, vy: 0 },
       { x: 430, y: 235, width: 180, height: 14, color: "#a78bfa", vx: 75, vy: 0, minX: 340, maxX: 590 },
@@ -78,6 +80,7 @@ const LEVELS = {
     hazards: [],
   },
   2: {
+    timeLimit: 75,
     platforms: [
       { x: 90, y: 400, width: 110, height: 14, color: "#22d3ee", vx: 130, vy: 0, minX: 40, maxX: 250 },
       { x: 320, y: 320, width: 100, height: 14, color: "#a78bfa", vx: 0, vy: 95, minY: 220, maxY: 380 },
@@ -112,6 +115,7 @@ function loadLevel(levelNum) {
   obstacles = cfg.obstacles.map((o) => ({ ...o }));
   targetPlatforms = cfg.targetPlatforms.map((t) => ({ ...t, reached: false }));
   hazards = (cfg.hazards || []).map((h) => ({ ...h }));
+  state.remainingTime = cfg.timeLimit || 60;
 }
 
 loadLevel(1);
@@ -126,7 +130,7 @@ function formatTime(seconds) {
 
 function updateHUD() {
   scoreEl.textContent = state.score;
-  timerEl.textContent = formatTime(state.elapsedTime);
+  timerEl.textContent = formatTime(Math.ceil(state.remainingTime));
   comboEl.textContent = `x${state.combo}`;
   highScoreEl.textContent = state.highScore;
   const reachedCount = targetPlatforms.filter((t) => t.reached).length;
@@ -226,8 +230,8 @@ function triggerGameOver() {
   updateHUD();
 
   startBtn.textContent = "START GAME";
-  overlayTitle.textContent = "GAME OVER";
-  overlaySubtitle.textContent = `Final Score: ${state.score} • Time: ${formatTime(state.elapsedTime)} • Best: ${state.highScore}`;
+  overlayTitle.textContent = state.remainingTime <= 0 ? "TIME'S UP!" : "GAME OVER";
+  overlaySubtitle.textContent = `Final Score: ${state.score} • Best: ${state.highScore}`;
   overlayStartBtn.textContent = "PLAY AGAIN";
   overlay.classList.remove("hidden");
 }
@@ -251,7 +255,13 @@ function triggerLevelComplete() {
 
 function update(dt) {
   state.elapsedTime += dt;
-  timerEl.textContent = formatTime(state.elapsedTime);
+  state.remainingTime = Math.max(0, state.remainingTime - dt);
+  timerEl.textContent = formatTime(Math.ceil(state.remainingTime));
+
+  if (state.remainingTime <= 0) {
+    triggerGameOver();
+    return;
+  }
 
   // Move platforms horizontally and vertically within their bounds
   // Change direction and speed at random intervals while keeping movement fair
