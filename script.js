@@ -20,6 +20,8 @@ const state = {
   running: false,
   paused: false,
   gameOver: false,
+  levelComplete: false,
+  level: 1,
   score: 0,
   elapsedTime: 0,
   combo: 1,
@@ -72,6 +74,15 @@ const obstacles = [
   { x: 40, y: 250, width: 18, height: 100, color: "#f97316" },
   { x: 742, y: 250, width: 18, height: 100, color: "#f97316" },
 ];
+
+// Level 1 Target Platform (Goal)
+const targetPlatform = {
+  x: 600,
+  y: 120,
+  width: 130,
+  height: 16,
+  color: "#34d399",
+};
 
 highScoreEl.textContent = state.highScore;
 
@@ -133,6 +144,7 @@ function startGame() {
   state.running = true;
   state.paused = false;
   state.gameOver = false;
+  state.levelComplete = false;
   state.score = 0;
   state.elapsedTime = 0;
   state.combo = 1;
@@ -182,6 +194,23 @@ function triggerGameOver() {
   overlayTitle.textContent = "GAME OVER";
   overlaySubtitle.textContent = `Final Score: ${state.score} • Time: ${formatTime(state.elapsedTime)} • Best: ${state.highScore}`;
   overlayStartBtn.textContent = "PLAY AGAIN";
+  overlay.classList.remove("hidden");
+}
+
+function triggerLevelComplete() {
+  state.running = false;
+  state.levelComplete = true;
+  state.score += 250;
+  if (state.score > state.highScore) {
+    state.highScore = state.score;
+    localStorage.setItem(STORAGE_KEY, String(state.highScore));
+  }
+  updateHUD();
+
+  startBtn.textContent = "START GAME";
+  overlayTitle.textContent = `LEVEL ${state.level} COMPLETED!`;
+  overlaySubtitle.textContent = `Awesome! Score: ${state.score} • Time: ${formatTime(state.elapsedTime)}`;
+  overlayStartBtn.textContent = "NEXT LEVEL";
   overlay.classList.remove("hidden");
 }
 
@@ -301,6 +330,23 @@ function update(dt) {
         createParticles(ball.x, p.y, p.color, 10);
         break;
       }
+    }
+  }
+
+  // Target platform (Goal) collision
+  if (ball.vy > 0) {
+    const withinGoalX =
+      ball.x + ball.radius >= targetPlatform.x &&
+      ball.x - ball.radius <= targetPlatform.x + targetPlatform.width;
+    const crossedGoalTop =
+      prevY + ball.radius <= targetPlatform.y + targetPlatform.height &&
+      ball.y + ball.radius >= targetPlatform.y;
+
+    if (withinGoalX && crossedGoalTop) {
+      ball.y = targetPlatform.y - ball.radius;
+      createParticles(ball.x, targetPlatform.y, targetPlatform.color, 24);
+      triggerLevelComplete();
+      return;
     }
   }
 
@@ -432,6 +478,25 @@ function draw() {
     ctx.fill();
     ctx.restore();
   }
+
+  // Draw target platform (Goal)
+  ctx.save();
+  ctx.fillStyle = targetPlatform.color;
+  ctx.shadowColor = targetPlatform.color;
+  ctx.shadowBlur = 18;
+  ctx.beginPath();
+  ctx.roundRect(targetPlatform.x, targetPlatform.y, targetPlatform.width, targetPlatform.height, 8);
+  ctx.fill();
+  ctx.fillStyle = "#06101b";
+  ctx.font = "bold 10px Segoe UI, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(
+    "GOAL",
+    targetPlatform.x + targetPlatform.width / 2,
+    targetPlatform.y + targetPlatform.height / 2 + 0.5
+  );
+  ctx.restore();
 
   // Draw static obstacles (blocks & barriers)
   for (const obs of obstacles) {
@@ -570,7 +635,11 @@ canvas.addEventListener(
 );
 
 function handleStartOrPause() {
-  if (!state.running || state.gameOver) {
+  if (state.levelComplete) {
+    state.level += 1;
+    startGame();
+  } else if (!state.running || state.gameOver) {
+    state.level = 1;
     startGame();
   } else {
     togglePause();
