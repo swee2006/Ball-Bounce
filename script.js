@@ -58,19 +58,19 @@ const ball = {
 let targets = [];
 let particles = [];
 
+// Level 1: Simple two-step platform layout for learning controls
 const platforms = [
-  { x: 90, y: 190, width: 150, height: 14, color: "#22d3ee", vx: 110, vy: 0, minX: 30, maxX: 310 },
-  { x: 325, y: 270, width: 160, height: 14, color: "#a78bfa", vx: 0, vy: 75, minY: 160, maxY: 340 },
-  { x: 560, y: 180, width: 150, height: 14, color: "#f472b6", vx: -150, vy: 0, minX: 430, maxX: 620 },
-  { x: 160, y: 370, width: 140, height: 14, color: "#34d399", vx: 0, vy: 0 },
-  { x: 500, y: 360, width: 140, height: 14, color: "#fbbf24", vx: 85, vy: -55, minX: 380, maxX: 620, minY: 280, maxY: 420 },
+  // Step 1: Wide static platform
+  { x: 140, y: 360, width: 190, height: 14, color: "#22d3ee", vx: 0, vy: 0 },
+  // Step 2: Gentle horizontally moving platform
+  { x: 430, y: 235, width: 180, height: 14, color: "#a78bfa", vx: 75, vy: 0, minX: 340, maxX: 590 },
 ];
 
+// Level 1: Simple static obstacles
 const obstacles = [
-  { x: 250, y: 110, width: 46, height: 46, color: "#ef4444" },
-  { x: 495, y: 105, width: 46, height: 46, color: "#ef4444" },
-  { x: 40, y: 270, width: 18, height: 95, color: "#f97316" },
-  { x: 742, y: 260, width: 18, height: 95, color: "#f97316" },
+  { x: 375, y: 110, width: 48, height: 48, color: "#ef4444" },
+  { x: 40, y: 250, width: 18, height: 100, color: "#f97316" },
+  { x: 742, y: 250, width: 18, height: 100, color: "#f97316" },
 ];
 
 highScoreEl.textContent = state.highScore;
