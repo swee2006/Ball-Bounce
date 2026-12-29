@@ -60,29 +60,48 @@ const ball = {
 let targets = [];
 let particles = [];
 
-// Level 1: Simple two-step platform layout for learning controls
-const platforms = [
-  // Step 1: Wide static platform
-  { x: 140, y: 360, width: 190, height: 14, color: "#22d3ee", vx: 0, vy: 0 },
-  // Step 2: Gentle horizontally moving platform
-  { x: 430, y: 235, width: 180, height: 14, color: "#a78bfa", vx: 75, vy: 0, minX: 340, maxX: 590 },
-];
-
-// Level 1: Simple static obstacles
-const obstacles = [
-  { x: 375, y: 110, width: 48, height: 48, color: "#ef4444" },
-  { x: 40, y: 250, width: 18, height: 100, color: "#f97316" },
-  { x: 742, y: 250, width: 18, height: 100, color: "#f97316" },
-];
-
-// Level 1 Target Platform (Goal)
-const targetPlatform = {
-  x: 600,
-  y: 120,
-  width: 130,
-  height: 16,
-  color: "#34d399",
+const LEVELS = {
+  1: {
+    platforms: [
+      { x: 140, y: 360, width: 190, height: 14, color: "#22d3ee", vx: 0, vy: 0 },
+      { x: 430, y: 235, width: 180, height: 14, color: "#a78bfa", vx: 75, vy: 0, minX: 340, maxX: 590 },
+    ],
+    obstacles: [
+      { x: 375, y: 110, width: 48, height: 48, color: "#ef4444" },
+      { x: 40, y: 250, width: 18, height: 100, color: "#f97316" },
+      { x: 742, y: 250, width: 18, height: 100, color: "#f97316" },
+    ],
+    targetPlatform: { x: 600, y: 120, width: 130, height: 16, color: "#34d399" },
+  },
+  2: {
+    platforms: [
+      { x: 90, y: 400, width: 110, height: 14, color: "#22d3ee", vx: 130, vy: 0, minX: 40, maxX: 250 },
+      { x: 320, y: 320, width: 100, height: 14, color: "#a78bfa", vx: 0, vy: 95, minY: 220, maxY: 380 },
+      { x: 520, y: 250, width: 95, height: 14, color: "#f472b6", vx: -155, vy: 0, minX: 420, maxX: 650 },
+      { x: 210, y: 180, width: 95, height: 14, color: "#fbbf24", vx: 115, vy: -60, minX: 140, maxX: 360, minY: 140, maxY: 240 },
+    ],
+    obstacles: [
+      { x: 260, y: 260, width: 38, height: 38, color: "#ef4444" },
+      { x: 470, y: 165, width: 38, height: 38, color: "#ef4444" },
+      { x: 40, y: 180, width: 18, height: 120, color: "#f97316" },
+      { x: 742, y: 170, width: 18, height: 120, color: "#f97316" },
+    ],
+    targetPlatform: { x: 620, y: 100, width: 95, height: 16, color: "#34d399" },
+  },
 };
+
+let platforms = [];
+let obstacles = [];
+let targetPlatform = {};
+
+function loadLevel(levelNum) {
+  const cfg = LEVELS[levelNum] || LEVELS[2];
+  platforms = cfg.platforms.map((p) => ({ ...p }));
+  obstacles = cfg.obstacles.map((o) => ({ ...o }));
+  targetPlatform = { ...cfg.targetPlatform };
+}
+
+loadLevel(1);
 
 highScoreEl.textContent = state.highScore;
 
@@ -152,6 +171,7 @@ function startGame() {
   state.shakeTime = 0;
 
   paddle.x = (canvas.width - paddle.width) / 2;
+  loadLevel(state.level);
   targets = [];
   particles = [];
   spawnTargets(7);
