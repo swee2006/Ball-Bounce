@@ -944,7 +944,10 @@ function handleStartOrPause() {
 
 startBtn.addEventListener("click", handleStartOrPause);
 overlayStartBtn.addEventListener("click", handleStartOrPause);
-restartBtn.addEventListener("click", startGame);
+restartBtn.addEventListener("click", () => {
+  state.level = 1;
+  startGame();
+});
 muteBtn.addEventListener("click", () => {
   sound.init();
   sound.toggleMute();
