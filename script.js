@@ -13,9 +13,94 @@ const overlayTitle = document.getElementById("overlayTitle");
 const overlaySubtitle = document.getElementById("overlaySubtitle");
 const startBtn = document.getElementById("startBtn");
 const restartBtn = document.getElementById("restartBtn");
+const muteBtn = document.getElementById("muteBtn");
 const overlayStartBtn = document.getElementById("overlayStartBtn");
 
 const STORAGE_KEY = "ball_bounce_high_score";
+
+// --- Web Audio API Arcade Sound & Music ---
+const sound = {
+  ctx: null,
+  muted: false,
+  musicInterval: null,
+  step: 0,
+
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === "suspended") {
+      this.ctx.resume();
+    }
+  },
+
+  playTone(freq, duration, type = "square", volume = 0.08, slideTo = null) {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slideTo) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+    }
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  },
+
+  playBounce() {
+    this.playTone(320, 0.08, "triangle", 0.09, 480);
+  },
+
+  playPlatformLand() {
+    this.playTone(220, 0.11, "sine", 0.11, 360);
+  },
+
+  playPoint() {
+    this.playTone(587, 0.07, "square", 0.07);
+    setTimeout(() => this.playTone(880, 0.12, "square", 0.07), 55);
+  },
+
+  playLoseLife() {
+    this.playTone(260, 0.25, "sawtooth", 0.1, 80);
+  },
+
+  playLevelComplete() {
+    const notes = [523, 659, 784, 1046];
+    notes.forEach((n, idx) => {
+      setTimeout(() => this.playTone(n, 0.14, "square", 0.08), idx * 90);
+    });
+  },
+
+  startMusic() {
+    this.init();
+    if (this.musicInterval) return;
+    const melody = [130.8, 164.8, 196.0, 261.6, 196.0, 164.8, 146.8, 196.0];
+    this.musicInterval = setInterval(() => {
+      if (this.muted || !state.running || state.paused) return;
+      const note = melody[this.step % melody.length];
+      this.playTone(note, 0.14, "triangle", 0.035);
+      this.step += 1;
+    }, 190);
+  },
+
+  stopMusic() {
+    if (this.musicInterval) {
+      clearInterval(this.musicInterval);
+      this.musicInterval = null;
+    }
+  },
+
+  toggleMute() {
+    this.muted = !this.muted;
+    muteBtn.textContent = this.muted ? "🔇 MUTED" : "🔊 SOUND";
+  },
+};
 
 const state = {
   running: false,
@@ -199,6 +284,7 @@ function startGame() {
 
   startBtn.textContent = "PAUSE";
   overlay.classList.add("hidden");
+  sound.startMusic();
   state.lastTime = performance.now();
   requestAnimationFrame(gameLoop);
 }
@@ -223,6 +309,8 @@ function togglePause() {
 function triggerGameOver() {
   state.running = false;
   state.gameOver = true;
+  sound.stopMusic();
+  sound.playLoseLife();
   if (state.score > state.highScore) {
     state.highScore = state.score;
     localStorage.setItem(STORAGE_KEY, String(state.highScore));
@@ -239,6 +327,8 @@ function triggerGameOver() {
 function triggerLevelComplete() {
   state.running = false;
   state.levelComplete = true;
+  sound.stopMusic();
+  sound.playLevelComplete();
   state.score += 250;
   if (state.score > state.highScore) {
     state.highScore = state.score;
@@ -367,16 +457,19 @@ function update(dt) {
   if (ball.x - ball.radius <= 0) {
     ball.x = ball.radius;
     ball.vx = Math.abs(ball.vx) * ball.restitution;
+    sound.playBounce();
     createParticles(ball.x, ball.y, "#22d3ee", 8);
   } else if (ball.x + ball.radius >= canvas.width) {
     ball.x = canvas.width - ball.radius;
     ball.vx = -Math.abs(ball.vx) * ball.restitution;
+    sound.playBounce();
     createParticles(ball.x, ball.y, "#22d3ee", 8);
   }
 
   if (ball.y - ball.radius <= 0) {
     ball.y = ball.radius;
     ball.vy = Math.abs(ball.vy) * ball.restitution;
+    sound.playBounce();
     createParticles(ball.x, ball.y, "#22d3ee", 8);
   }
 
@@ -398,6 +491,7 @@ function update(dt) {
     state.score += 10 * state.combo;
     state.combo = Math.min(10, state.combo + 1);
     updateHUD();
+    sound.playBounce();
     createParticles(ball.x, paddle.y, "#38bdf8", 12);
   }
 
@@ -417,6 +511,8 @@ function update(dt) {
         state.score += 20 * state.combo;
         state.combo = Math.min(10, state.combo + 1);
         updateHUD();
+        sound.playPlatformLand();
+        sound.playPoint();
 
         createParticles(ball.x, p.y, p.color, 10);
         break;
@@ -503,6 +599,7 @@ function update(dt) {
       state.score += t.points * state.combo;
       state.combo = Math.min(10, state.combo + 1);
       state.shakeTime = 0.08;
+      sound.playPoint();
       createParticles(t.x, t.y, t.color, 18);
       targets.splice(i, 1);
 
@@ -531,6 +628,7 @@ function update(dt) {
       state.lives -= 1;
       state.combo = 1;
       state.shakeTime = 0.25;
+      sound.playLoseLife();
       createParticles(ball.x, ball.y, h.color, 20);
       updateHUD();
 
@@ -548,6 +646,7 @@ function update(dt) {
     state.lives -= 1;
     state.combo = 1;
     state.shakeTime = 0.2;
+    sound.playLoseLife();
     updateHUD();
 
     if (state.lives <= 0) {
@@ -813,6 +912,10 @@ function handleStartOrPause() {
 startBtn.addEventListener("click", handleStartOrPause);
 overlayStartBtn.addEventListener("click", handleStartOrPause);
 restartBtn.addEventListener("click", startGame);
+muteBtn.addEventListener("click", () => {
+  sound.init();
+  sound.toggleMute();
+});
 
 // Initial idle render
 draw();
