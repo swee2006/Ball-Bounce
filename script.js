@@ -2,6 +2,7 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
 const scoreEl = document.getElementById("score");
+const timerEl = document.getElementById("timer");
 const comboEl = document.getElementById("combo");
 const highScoreEl = document.getElementById("highScore");
 const livesEl = document.getElementById("lives");
@@ -10,6 +11,8 @@ const overlay = document.getElementById("overlay");
 const overlayTitle = document.getElementById("overlayTitle");
 const overlaySubtitle = document.getElementById("overlaySubtitle");
 const startBtn = document.getElementById("startBtn");
+const restartBtn = document.getElementById("restartBtn");
+const overlayStartBtn = document.getElementById("overlayStartBtn");
 
 const STORAGE_KEY = "ball_bounce_high_score";
 
@@ -18,6 +21,7 @@ const state = {
   paused: false,
   gameOver: false,
   score: 0,
+  elapsedTime: 0,
   combo: 1,
   lives: 3,
   highScore: Number(localStorage.getItem(STORAGE_KEY) || 0),
@@ -54,8 +58,15 @@ let particles = [];
 
 highScoreEl.textContent = state.highScore;
 
+function formatTime(seconds) {
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
 function updateHUD() {
   scoreEl.textContent = state.score;
+  timerEl.textContent = formatTime(state.elapsedTime);
   comboEl.textContent = `x${state.combo}`;
   highScoreEl.textContent = state.highScore;
   livesEl.textContent = "♥".repeat(Math.max(0, state.lives));
@@ -107,6 +118,7 @@ function startGame() {
   state.paused = false;
   state.gameOver = false;
   state.score = 0;
+  state.elapsedTime = 0;
   state.combo = 1;
   state.lives = 3;
   state.shakeTime = 0;
@@ -118,6 +130,7 @@ function startGame() {
   resetBall();
   updateHUD();
 
+  startBtn.textContent = "PAUSE";
   overlay.classList.add("hidden");
   state.lastTime = performance.now();
   requestAnimationFrame(gameLoop);
@@ -127,11 +140,13 @@ function togglePause() {
   if (!state.running || state.gameOver) return;
   state.paused = !state.paused;
   if (state.paused) {
+    startBtn.textContent = "RESUME";
     overlayTitle.textContent = "PAUSED";
     overlaySubtitle.textContent = "Press Space or P to resume.";
-    startBtn.textContent = "RESUME";
+    overlayStartBtn.textContent = "RESUME";
     overlay.classList.remove("hidden");
   } else {
+    startBtn.textContent = "PAUSE";
     overlay.classList.add("hidden");
     state.lastTime = performance.now();
     requestAnimationFrame(gameLoop);
@@ -147,13 +162,17 @@ function triggerGameOver() {
   }
   updateHUD();
 
+  startBtn.textContent = "START GAME";
   overlayTitle.textContent = "GAME OVER";
-  overlaySubtitle.textContent = `Final Score: ${state.score} • Best: ${state.highScore}`;
-  startBtn.textContent = "PLAY AGAIN";
+  overlaySubtitle.textContent = `Final Score: ${state.score} • Time: ${formatTime(state.elapsedTime)} • Best: ${state.highScore}`;
+  overlayStartBtn.textContent = "PLAY AGAIN";
   overlay.classList.remove("hidden");
 }
 
 function update(dt) {
+  state.elapsedTime += dt;
+  timerEl.textContent = formatTime(state.elapsedTime);
+
   // Paddle keyboard movement
   if (keys.left) paddle.x -= paddle.speed * dt;
   if (keys.right) paddle.x += paddle.speed * dt;
@@ -419,13 +438,17 @@ canvas.addEventListener(
   { passive: false }
 );
 
-startBtn.addEventListener("click", () => {
-  if (state.paused) {
-    togglePause();
-  } else {
+function handleStartOrPause() {
+  if (!state.running || state.gameOver) {
     startGame();
+  } else {
+    togglePause();
   }
-});
+}
+
+startBtn.addEventListener("click", handleStartOrPause);
+overlayStartBtn.addEventListener("click", handleStartOrPause);
+restartBtn.addEventListener("click", startGame);
 
 // Initial idle render
 draw();
