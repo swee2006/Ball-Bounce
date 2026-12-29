@@ -254,7 +254,26 @@ function update(dt) {
   timerEl.textContent = formatTime(state.elapsedTime);
 
   // Move platforms horizontally and vertically within their bounds
+  // Change direction and speed at random intervals while keeping movement fair
   for (const p of platforms) {
+    if (p.vx || p.vy) {
+      if (p.changeTimer === undefined) {
+        p.changeTimer = 1.2 + Math.random() * 1.6;
+      }
+      p.changeTimer -= dt;
+      if (p.changeTimer <= 0) {
+        p.changeTimer = 1.2 + Math.random() * 1.6;
+        if (p.vx) {
+          const speed = 65 + Math.random() * 90;
+          p.vx = (Math.random() < 0.5 ? 1 : -1) * speed;
+        }
+        if (p.vy) {
+          const speed = 50 + Math.random() * 55;
+          p.vy = (Math.random() < 0.5 ? 1 : -1) * speed;
+        }
+      }
+    }
+
     if (p.vx) {
       p.x += p.vx * dt;
       if (p.x <= p.minX) {
