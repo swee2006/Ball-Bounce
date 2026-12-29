@@ -5,6 +5,7 @@ const scoreEl = document.getElementById("score");
 const timerEl = document.getElementById("timer");
 const comboEl = document.getElementById("combo");
 const highScoreEl = document.getElementById("highScore");
+const targetStatusEl = document.getElementById("targetStatus");
 const livesEl = document.getElementById("lives");
 
 const overlay = document.getElementById("overlay");
@@ -71,7 +72,9 @@ const LEVELS = {
       { x: 40, y: 250, width: 18, height: 100, color: "#f97316" },
       { x: 742, y: 250, width: 18, height: 100, color: "#f97316" },
     ],
-    targetPlatform: { x: 600, y: 120, width: 130, height: 16, color: "#34d399" },
+    targetPlatforms: [
+      { x: 600, y: 120, width: 130, height: 16, color: "#34d399", reached: false },
+    ],
   },
   2: {
     platforms: [
@@ -86,19 +89,22 @@ const LEVELS = {
       { x: 40, y: 180, width: 18, height: 120, color: "#f97316" },
       { x: 742, y: 170, width: 18, height: 120, color: "#f97316" },
     ],
-    targetPlatform: { x: 620, y: 100, width: 95, height: 16, color: "#34d399" },
+    targetPlatforms: [
+      { x: 95, y: 105, width: 95, height: 16, color: "#34d399", reached: false },
+      { x: 620, y: 100, width: 95, height: 16, color: "#34d399", reached: false },
+    ],
   },
 };
 
 let platforms = [];
 let obstacles = [];
-let targetPlatform = {};
+let targetPlatforms = [];
 
 function loadLevel(levelNum) {
   const cfg = LEVELS[levelNum] || LEVELS[2];
   platforms = cfg.platforms.map((p) => ({ ...p }));
   obstacles = cfg.obstacles.map((o) => ({ ...o }));
-  targetPlatform = { ...cfg.targetPlatform };
+  targetPlatforms = cfg.targetPlatforms.map((t) => ({ ...t, reached: false }));
 }
 
 loadLevel(1);
@@ -116,6 +122,8 @@ function updateHUD() {
   timerEl.textContent = formatTime(state.elapsedTime);
   comboEl.textContent = `x${state.combo}`;
   highScoreEl.textContent = state.highScore;
+  const reachedCount = targetPlatforms.filter((t) => t.reached).length;
+  targetStatusEl.textContent = `${reachedCount}/${targetPlatforms.length}`;
   livesEl.textContent = "♥".repeat(Math.max(0, state.lives));
 }
 
@@ -353,20 +361,33 @@ function update(dt) {
     }
   }
 
-  // Target platform (Goal) collision
+  // Target platform (Goal) collisions
   if (ball.vy > 0) {
-    const withinGoalX =
-      ball.x + ball.radius >= targetPlatform.x &&
-      ball.x - ball.radius <= targetPlatform.x + targetPlatform.width;
-    const crossedGoalTop =
-      prevY + ball.radius <= targetPlatform.y + targetPlatform.height &&
-      ball.y + ball.radius >= targetPlatform.y;
+    for (const tp of targetPlatforms) {
+      const withinGoalX =
+        ball.x + ball.radius >= tp.x &&
+        ball.x - ball.radius <= tp.x + tp.width;
+      const crossedGoalTop =
+        prevY + ball.radius <= tp.y + tp.height &&
+        ball.y + ball.radius >= tp.y;
 
-    if (withinGoalX && crossedGoalTop) {
-      ball.y = targetPlatform.y - ball.radius;
-      createParticles(ball.x, targetPlatform.y, targetPlatform.color, 24);
-      triggerLevelComplete();
-      return;
+      if (withinGoalX && crossedGoalTop) {
+        ball.y = tp.y - ball.radius;
+        ball.vy = Math.min(ball.minBounceVy * 0.9, -Math.abs(ball.vy) * ball.restitution);
+
+        if (!tp.reached) {
+          tp.reached = true;
+          state.score += 100;
+          updateHUD();
+          createParticles(ball.x, tp.y, tp.color, 24);
+
+          if (targetPlatforms.every((t) => t.reached)) {
+            triggerLevelComplete();
+            return;
+          }
+        }
+        break;
+      }
     }
   }
 
@@ -499,24 +520,26 @@ function draw() {
     ctx.restore();
   }
 
-  // Draw target platform (Goal)
-  ctx.save();
-  ctx.fillStyle = targetPlatform.color;
-  ctx.shadowColor = targetPlatform.color;
-  ctx.shadowBlur = 18;
-  ctx.beginPath();
-  ctx.roundRect(targetPlatform.x, targetPlatform.y, targetPlatform.width, targetPlatform.height, 8);
-  ctx.fill();
-  ctx.fillStyle = "#06101b";
-  ctx.font = "bold 10px Segoe UI, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(
-    "GOAL",
-    targetPlatform.x + targetPlatform.width / 2,
-    targetPlatform.y + targetPlatform.height / 2 + 0.5
-  );
-  ctx.restore();
+  // Draw target platforms (Goals)
+  for (const tp of targetPlatforms) {
+    ctx.save();
+    ctx.fillStyle = tp.reached ? "#64748b" : tp.color;
+    ctx.shadowColor = tp.reached ? "transparent" : tp.color;
+    ctx.shadowBlur = tp.reached ? 0 : 18;
+    ctx.beginPath();
+    ctx.roundRect(tp.x, tp.y, tp.width, tp.height, 8);
+    ctx.fill();
+    ctx.fillStyle = tp.reached ? "#f8fafc" : "#06101b";
+    ctx.font = "bold 10px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(
+      tp.reached ? "DONE ✓" : "GOAL",
+      tp.x + tp.width / 2,
+      tp.y + tp.height / 2 + 0.5
+    );
+    ctx.restore();
+  }
 
   // Draw static obstacles (blocks & barriers)
   for (const obs of obstacles) {
