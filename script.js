@@ -187,6 +187,16 @@ function update(dt) {
   if (keys.right) paddle.x += paddle.speed * dt;
   paddle.x = Math.max(8, Math.min(canvas.width - paddle.width - 8, paddle.x));
 
+  // Smooth keyboard steering for the ball (Arrow keys / A & D)
+  const ballSteerAccel = 1400;
+  const maxBallVx = 420;
+  if (keys.left) {
+    ball.vx = Math.max(-maxBallVx, ball.vx - ballSteerAccel * dt);
+  }
+  if (keys.right) {
+    ball.vx = Math.min(maxBallVx, ball.vx + ballSteerAccel * dt);
+  }
+
   // Ball trail
   ball.trail.push({ x: ball.x, y: ball.y });
   if (ball.trail.length > 10) ball.trail.shift();
