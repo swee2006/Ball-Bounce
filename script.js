@@ -343,9 +343,15 @@ function triggerLevelComplete() {
   updateHUD();
 
   startBtn.textContent = "START GAME";
-  overlayTitle.textContent = `LEVEL ${state.level} COMPLETED!`;
-  overlaySubtitle.textContent = `Awesome! Score: ${state.score} • Time: ${formatTime(state.elapsedTime)}`;
-  overlayStartBtn.textContent = "NEXT LEVEL";
+  if (state.level >= 2) {
+    overlayTitle.textContent = "🏆 VICTORY!";
+    overlaySubtitle.textContent = `You completed all levels! Final Score: ${state.score} • Best: ${state.highScore}`;
+    overlayStartBtn.textContent = "PLAY AGAIN";
+  } else {
+    overlayTitle.textContent = `LEVEL ${state.level} COMPLETED!`;
+    overlaySubtitle.textContent = `Awesome! Score: ${state.score} • Remaining Time: ${formatTime(Math.ceil(state.remainingTime))}`;
+    overlayStartBtn.textContent = "NEXT LEVEL";
+  }
   overlay.classList.remove("hidden");
 }
 
@@ -926,7 +932,7 @@ canvas.addEventListener(
 
 function handleStartOrPause() {
   if (state.levelComplete) {
-    state.level += 1;
+    state.level = state.level >= 2 ? 1 : state.level + 1;
     startGame();
   } else if (!state.running || state.gameOver) {
     state.level = 1;
